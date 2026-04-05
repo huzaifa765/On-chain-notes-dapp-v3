@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Onchain Notes Pro</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: white;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .card {
+      background: #1e293b;
+      padding: 25px;
+      border-radius: 15px;
+      width: 420px;
+      margin: auto;
+      box-shadow: 0px 0px 25px rgba(0,0,0,0.6);
+    }
+
+    input {
+      padding: 10px;
+      width: 85%;
+      border-radius: 8px;
+      border: none;
+    }
+
+    button {
+      background: linear-gradient(to right, #3b82f6, #06b6d4);
+      border: none;
+      padding: 10px 14px;
+      margin: 5px;
+      border-radius: 8px;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:hover {
+      opacity: 0.85;
+    }
+
+    .danger {
+      background: linear-gradient(to right, #ef4444, #dc2626);
+    }
+
+    .noteItem {
+      background: #334155;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 8px;
+      text-align: left;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="card">
+
+<h1>📝 Onchain Notes Pro</h1>
+<p>Decentralized • Secure • Onchain 🔵</p>
+
+<button onclick="connectWallet()">Connect</button>
+<button onclick="disconnectWallet()">Disconnect</button>
+
+<p id="status"></p>
+
+<br>
+
+<input type="text" id="noteInput" placeholder="Write your note">
+<br><br>
+
+<label>
+  <input type="checkbox" id="publicToggle"> Make Public 🌍
+</label>
+
+<br><br>
+
+<button onclick="saveNote()">Save 💰</button>
+<button onclick="getNotes()">Refresh</button>
+<button onclick="clearInput()">Clear</button>
+
+<br>
+
+<button onclick="withdraw()">Withdraw 💸</button>
+
+<h3 id="count">Total Notes: 0</h3>
+
+<div id="notesBox"></div>
+
+<hr>
+
+<h3>About</h3>
+<p>Store notes onchain with public/private control.</p>
+<p>Built by Huzaifa 🚀</p>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.6.2/dist/ethers.umd.min.js"></script>
+
+<script>
+
+let contract;
+let signer;
+
+const contractAddress = "0x5e2ce84a061594d5833fbecf94157e5420dc5c20";
+
+const abi = [
+  "function saveNote(string memory _note, bool _isPublic) payable",
+  "function getMyNotes() view returns (tuple(string content,bool isPublic)[])",
+  "function deleteNote(uint index)",
+  "function withdraw()",
+  "function getNotesCount() view returns (uint)"
+];
+
+async function connectWallet() {
+  if (!window.ethereum) {
+    alert("Install MetaMask");
+    return;
+  }
+
+  await window.ethereum.request({ method: "eth_requestAccounts" });
+
+  const provider = new ethers.BrowserProvider(window.ethereum);
+  signer = await provider.getSigner();
+
+  contract = new ethers.Contract(contractAddress, abi, signer);
+
+  document.getElementById("status").innerText = "Wallet Connected ✅";
+}
+
+function disconnectWallet() {
+  contract = null;
+  signer = null;
+  document.getElementById("status").innerText = "Disconnected ❌";
+}
+
+function clearInput() {
+  document.getElementById("noteInput").value = "";
+}
+
+async function saveNote() {
+  try {
+    const note = document.getElementById("noteInput").value;
+    const isPublic = document.getElementById("publicToggle").checked;
+
+    document.getElementById("status").innerText = "Saving... ⏳";
+
+    const tx = await contract.saveNote(note, isPublic, {
+      value: "100000000000000"
+    });
+
+    await tx.wait();
+
+    document.getElementById("status").innerText = "Saved ✅";
+
+    getNotes();
+
+  } catch {
+    document.getElementById("status").innerText = "Error ❌";
+  }
+}
+
+async function getNotes() {
+  const notes = await contract.getMyNotes();
+
+  let html = "";
+
+  notes.forEach((note, index) => {
+    html += `
+      <div class="noteItem">
+        ${index}: ${note.content}
+        <br>
+        ${note.isPublic ? "🌍 Public" : "🔒 Private"}
+        <br>
+        <button class="danger" onclick="deleteNote(${index})">Delete</button>
+      </div>
+    `;
+  });
+
+  document.getElementById("notesBox").innerHTML = html;
+
+  const count = await contract.getNotesCount();
+  document.getElementById("count").innerText = "Total Notes: " + count;
+}
+
+async function deleteNote(index) {
+  try {
+    document.getElementById("status").innerText = "Deleting...";
+
+    const tx = await contract.deleteNote(index);
+    await tx.wait();
+
+    document.getElementById("status").innerText = "Deleted ✅";
+
+    getNotes();
+
+  } catch {
+    document.getElementById("status").innerText = "Error ❌";
+  }
+}
+
+async function withdraw() {
+  try {
+    document.getElementById("status").innerText = "Withdrawing...";
+
+    const tx = await contract.withdraw();
+    await tx.wait();
+
+    document.getElementById("status").innerText = "Withdrawn 💸";
+
+  } catch {
+    document.getElementById("status").innerText = "Error ❌";
+  }
+}
+
+</script>
+
+</body>
+</html>
